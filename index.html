@@ -415,7 +415,7 @@
      the generated ones share filenames, so swapping a file is the only change
      needed. */
   var MOOD_CLIP = { happy: 'ghost-happy', neutral: 'ghost-neutral', surprised: 'ghost-surprised', sad: 'ghost-sad' };
-  var CLIP_VER = '4'; /* bump when a clip file is replaced, so phones do not reuse the cached one */
+  var CLIP_VER = '5'; /* bump when a clip file is replaced, so phones do not reuse the cached one */
   var safariOnly = /^((?!chrome|chromium|crios|android|edg|opr|firefox|fxios).)*safari/i.test(navigator.userAgent);
   var clipOk = {}, clipChecking = {};
   var layers = [{ el: el.videoA, mood: null }, { el: el.videoB, mood: null }];
@@ -429,6 +429,7 @@
       s.src = file; s.type = type;
       v.appendChild(s);
     }
+    /* alpha webm for Chrome, the baked mp4 everywhere else */
     if (!safariOnly) add(base + '.webm?v=' + CLIP_VER, 'video/webm');
     add(base + '.mp4?v=' + CLIP_VER, 'video/mp4');
   }
