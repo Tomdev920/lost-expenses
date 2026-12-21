@@ -26,7 +26,7 @@
   }
   html{ font-size: clamp(15.6px, calc(100vw * 16 / 360), 19.1px); -webkit-text-size-adjust:100%; }
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body{ height:100%; }
+  html,body{ height:100%; overflow-x:hidden; }
   body{
     margin:0; background:var(--bg); color:var(--ink);
     font-family:'Alexandria', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
@@ -728,7 +728,7 @@
         if (base === MOOD_CLIP.neutral) return;
         var w = document.createElement('video');
         w.preload = 'auto'; w.muted = true; w.playsInline = true;
-        w.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:-9999px';
+        w.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1';
         w.src = base + '.mp4';
         document.body.appendChild(w);
         try { w.load(); } catch (e) {}
