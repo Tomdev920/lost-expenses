@@ -406,31 +406,40 @@
     }).catch(function () { clipOk[base] = false; clipChecking[base] = false; });
   }
 
+  var playSeq = 0, pendingBase = null;
+
   function playMood(name) {
     var base = MOOD_CLIP[name] || MOOD_CLIP.neutral;
     if (clipOk[base] === false) base = MOOD_CLIP.neutral;
-    if (layers[front].mood === base) return;
+    var cur = layers[front];
+    if (cur.mood === base && !cur.el.classList.contains('is-off')) return;
+    if (pendingBase === base) return;   /* a fade to this clip is already loading */
 
     if (layers[0].mood === null && layers[1].mood === null) {
       loadInto(layers[0], base, function (ok) {
-        if (!ok && base !== MOOD_CLIP.neutral) { clipOk[base] = false; playMood('neutral'); }
+        if (ok) layers[0].el.classList.remove('is-off');
+        else if (base !== MOOD_CLIP.neutral) { clipOk[base] = false; playMood('neutral'); }
       });
       return;
     }
 
-    var next = 1 - front;
-    loadInto(layers[next], base, function (ok) {
+    var seq = ++playSeq;
+    var next = 1 - front, nx = layers[next];
+    pendingBase = base;
+    loadInto(nx, base, function (ok) {
+      if (seq !== playSeq) return;         /* a newer mood won the race */
+      pendingBase = null;
       if (!ok) {
         if (base !== MOOD_CLIP.neutral) { clipOk[base] = false; playMood('neutral'); }
+        else { nx.el.classList.add('is-off'); }
         return;
       }
-      var cur = layers[front], nx = layers[next];
       nx.el.classList.remove('is-off');
       cur.el.classList.add('is-off');
       var p = nx.el.play();
       if (p && p.catch) p.catch(function () {});
       front = next;
-      setTimeout(function () { try { cur.el.pause(); } catch (e) {} }, 420);
+      setTimeout(function () { if (seq === playSeq) { try { cur.el.pause(); } catch (e) {} } }, 420);
     });
     if (clipOk[base] === undefined) checkClip(base);
   }
@@ -711,6 +720,20 @@
     }).join('');
 
     render();
+
+    /* warm the other three clips so a mood change does not wait on the network */
+    setTimeout(function () {
+      Object.keys(MOOD_CLIP).forEach(function (m) {
+        var base = MOOD_CLIP[m];
+        if (base === MOOD_CLIP.neutral) return;
+        var w = document.createElement('video');
+        w.preload = 'auto'; w.muted = true; w.playsInline = true;
+        w.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:-9999px';
+        w.src = base + '.mp4';
+        document.body.appendChild(w);
+        try { w.load(); } catch (e) {}
+      });
+    }, 1200);
   })();
 })();
 </script>
