@@ -57,7 +57,7 @@
   /* one crop layer for every mood, so a new clip never moves the layout */
   .ghost-scale{
     position:absolute; inset:0;
-    transform:scale(1.15); transform-origin:50% 10%;
+    transform:scale(1.02); transform-origin:50% 8%;
     transition:transform .5s cubic-bezier(.22,.61,.36,1);
   }
   .ghost{
@@ -66,8 +66,8 @@
     transition:transform .6s cubic-bezier(.22,.61,.36,1);
     will-change:transform;
   }
-  .slot[data-state="listening"] .ghost-scale{ transform:scale(1.18); }
-  .slot[data-state="saved"] .ghost-scale{ transform:scale(1.2); }
+  .slot[data-state="listening"] .ghost-scale{ transform:scale(1.06); }
+  .slot[data-state="saved"] .ghost-scale{ transform:scale(1.08); }
   @keyframes pop{ 0%{ transform:scale(1); } 45%{ transform:scale(1.04); } 100%{ transform:scale(1); } }
   .slot[data-state="saved"] .ghost{ animation:pop .7s ease-out 1; }
 
