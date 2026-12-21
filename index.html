@@ -434,6 +434,7 @@
 
   function loadInto(layer, base, cb) {
     var v = layer.el, done = false;
+    v.style.display = 'block';
     fillSources(v, base);
     layer.mood = base;
     function finish(ok) {
@@ -493,7 +494,7 @@
     if (layers[0].mood === null && layers[1].mood === null) {
       el.slot.dataset.state = wantMood;
       loadInto(layers[0], base, function (ok) {
-        if (ok) layers[0].el.classList.remove('is-off');
+        if (ok) { layers[0].el.classList.remove('is-off'); settle(); }
         else if (base !== MOOD_CLIP.neutral) { clipOk[base] = false; pump(); }
       });
       return;
@@ -518,6 +519,22 @@
     if (clipOk[base] === undefined) checkClip(base);
   }
 
+  /* One character on screen, always. The outgoing layer is not just faded: it
+     is paused and taken out of the paint tree, because iOS keeps showing the
+     last frame of a video element that is only transparent. */
+  function settle() {
+    for (var i = 0; i < layers.length; i++) {
+      if (i === front) continue;
+      var L = layers[i];
+      L.el.classList.add('is-off');
+      L.el.style.display = 'none';
+      try { L.el.pause(); } catch (e) {}
+    }
+    var f = layers[front].el;
+    f.classList.remove('is-off');
+    f.style.display = 'block';
+  }
+
   function startFade() {
     var p = swapPending;
     if (!p || !p.ready) return;
@@ -531,7 +548,9 @@
     front = layers.indexOf(nx);
     setTimeout(function () {
       try { cur.el.pause(); } catch (e) {}
+      cur.el.classList.add('is-off');
       fading = false;
+      settle();
       pump();
     }, CLIP_FADE_MS + 40);
   }
