@@ -112,7 +112,7 @@
     transition:transform .2s cubic-bezier(.22,.61,.36,1);
   }
   .row-del{
-    position:absolute; top:0; bottom:0; left:0; width:5.5rem;
+    position:absolute; top:0; bottom:0; left:0; width:5.5rem; z-index:0;
     display:flex; align-items:center; justify-content:center;
     background:#C0392B; color:#fff; font-size:.78rem; font-weight:600;
     border:0; padding:0; cursor:pointer;
@@ -903,8 +903,8 @@
       if (Math.abs(dy) > Math.abs(dx)) { drag.face.style.transition = ''; drag = null; return; }
     }
     drag.moved = true;
-    var base = drag.open ? -88 : 0;
-    var t = Math.max(-110, Math.min(0, base + dx));
+    var base = drag.open ? 88 : 0;
+    var t = Math.max(0, Math.min(110, base + dx));
     drag.dx = t;
     drag.face.style.transform = 'translateX(' + t + 'px)';
   });
@@ -914,10 +914,10 @@
     var d = drag; drag = null;
     d.face.style.transition = '';
     if (!d.moved) { if (d.open) closeSwipes(); return; }
-    if (d.dx <= -44) {
+    if (d.dx >= 44) {
       closeSwipes(d.row);
       d.row.classList.add('is-open');
-      d.face.style.transform = 'translateX(-88px)';
+      d.face.style.transform = 'translateX(88px)';
     } else {
       d.row.classList.remove('is-open');
       d.face.style.transform = '';
@@ -928,7 +928,7 @@
     if (!drag) return;
     var d = drag; drag = null;
     d.face.style.transition = '';
-    d.face.style.transform = d.open ? 'translateX(-88px)' : '';
+    d.face.style.transform = d.open ? 'translateX(88px)' : '';
   });
 
   el.list.addEventListener('click', function (e) {
