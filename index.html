@@ -64,7 +64,7 @@
     position:absolute; inset:0;
     display:block; width:100%; height:100%;
     object-fit:cover; object-position:center top;
-    opacity:1; transition:opacity .35s ease;
+    opacity:1; transition:opacity .5s ease;
     will-change:opacity;
   }
   .ghost.is-off{ opacity:0; }
@@ -400,54 +400,92 @@
   function checkClip(base) {
     if (clipChecking[base]) return;
     clipChecking[base] = true;
-    fetch(base + '.mp4', { method: 'HEAD' }).then(function (r) {
+    fetch(base + '.mp4?v=' + CLIP_VER, { method: 'HEAD' }).then(function (r) {
       clipOk[base] = r.ok;
       clipChecking[base] = false;
-      if (r.ok && MOOD_CLIP[el.slot.dataset.state] === base) playMood(el.slot.dataset.state);
+      if (r.ok && moodBase(wantMood) === base) pump();
     }).catch(function () { clipOk[base] = false; clipChecking[base] = false; });
   }
 
-  var playSeq = 0, pendingBase = null;
+  /* A mood change waits for the current clip to reach its loop point, then
+     crossfades over half a second. Every clip starts and ends on the same rest
+     pose, so the blend lands on an identical frame and reads as one character
+     instead of a cut. */
+  var CLIP_FADE_MS = 500;
+  var wantMood = 'neutral';
+  var swapPending = null;
+  var swapToken = 0;
+  var fading = false;
 
-  function playMood(name) {
+  function moodBase(name) {
     var base = MOOD_CLIP[name] || MOOD_CLIP.neutral;
     if (clipOk[base] === false) base = MOOD_CLIP.neutral;
+    return base;
+  }
+
+  function setGhost(mood) {
+    wantMood = mood;
+    pump();
+  }
+
+  function pump() {
+    if (fading) return;
+    var base = moodBase(wantMood);
     var cur = layers[front];
-    if (cur.mood === base && !cur.el.classList.contains('is-off')) return;
-    if (pendingBase === base) return;   /* a fade to this clip is already loading */
+    if (cur.mood === base && !cur.el.classList.contains('is-off')) { swapPending = null; return; }
 
     if (layers[0].mood === null && layers[1].mood === null) {
+      el.slot.dataset.state = wantMood;
       loadInto(layers[0], base, function (ok) {
         if (ok) layers[0].el.classList.remove('is-off');
-        else if (base !== MOOD_CLIP.neutral) { clipOk[base] = false; playMood('neutral'); }
+        else if (base !== MOOD_CLIP.neutral) { clipOk[base] = false; pump(); }
       });
       return;
     }
 
-    var seq = ++playSeq;
+    if (swapPending && swapPending.base === base) return;
+
     var next = 1 - front, nx = layers[next];
-    pendingBase = base;
+    var tok = ++swapToken;
+    swapPending = { base: base, mood: wantMood, layer: nx, ready: false, token: tok };
     loadInto(nx, base, function (ok) {
-      if (seq !== playSeq) return;         /* a newer mood won the race */
-      pendingBase = null;
+      if (!swapPending || swapPending.token !== tok) return;
       if (!ok) {
-        if (base !== MOOD_CLIP.neutral) { clipOk[base] = false; playMood('neutral'); }
-        else { nx.el.classList.add('is-off'); }
+        swapPending = null;
+        if (base !== MOOD_CLIP.neutral) { clipOk[base] = false; pump(); }
         return;
       }
-      nx.el.classList.remove('is-off');
-      cur.el.classList.add('is-off');
-      var p = nx.el.play();
-      if (p && p.catch) p.catch(function () {});
-      front = next;
-      setTimeout(function () { if (seq === playSeq) { try { cur.el.pause(); } catch (e) {} } }, 420);
+      nx.mood = base;
+      try { nx.el.pause(); nx.el.currentTime = 0; } catch (e) {}
+      swapPending.ready = true;
     });
     if (clipOk[base] === undefined) checkClip(base);
   }
 
-  function setGhost(mood) {
-    el.slot.dataset.state = mood;
-    playMood(mood);
+  function startFade() {
+    var p = swapPending;
+    if (!p || !p.ready) return;
+    swapPending = null;
+    var nx = p.layer, cur = layers[front];
+    fading = true;
+    el.slot.dataset.state = p.mood;
+    nx.el.classList.remove('is-off');
+    var pr = nx.el.play();
+    if (pr && pr.catch) pr.catch(function () {});
+    front = layers.indexOf(nx);
+    setTimeout(function () {
+      try { cur.el.pause(); } catch (e) {}
+      fading = false;
+      pump();
+    }, CLIP_FADE_MS + 40);
+  }
+
+  function tick() {
+    requestAnimationFrame(tick);
+    if (!swapPending || !swapPending.ready || fading) return;
+    var cur = layers[front].el;
+    if (cur.paused || !cur.duration) { startFade(); return; }
+    if (cur.duration - cur.currentTime <= CLIP_FADE_MS / 1000) startFade();
   }
 
   /* ---------------- mood rules ---------------- */
@@ -721,6 +759,7 @@
     }).join('');
 
     render();
+    requestAnimationFrame(tick);
 
     /* warm the other three clips so a mood change does not wait on the network */
     setTimeout(function () {
