@@ -349,20 +349,19 @@
   }
 
   /* ---------------- character clips ---------------- */
-  /* One slot, one <video>; the source follows the mood. A clip that is not in
-     the repo yet falls back to the happy loop, so adding ghost-surprised.webm +
-     ghost-surprised.mp4 (and neutral / sad) is enough - no layout change. */
+  /* One slot, one <video>; the source follows the mood. A state whose clip is
+     not in the repo yet keeps the happy loop on screen, so adding
+     ghost-surprised.webm + ghost-surprised.mp4 (then neutral, sad) is enough:
+     no code change, no layout change. */
   var MOOD_CLIP = { happy: 'ghost-happy', neutral: 'ghost-neutral', surprised: 'ghost-surprised', sad: 'ghost-sad' };
   var MOOD_BY_STATE = { idle: 'neutral', listening: 'surprised', confirm: 'neutral', saved: 'happy' };
   var safariOnly = /^((?!chrome|chromium|crios|android|edg|opr|firefox|fxios).)*safari/i.test(navigator.userAgent);
-  var clipName = null, clipDead = {};
+  var clipName = null, clipOk = {}, clipChecking = {};
 
-  function setClip(name) {
-    var v = el.video;
-    var base = MOOD_CLIP[name] || MOOD_CLIP.happy;
-    if (clipDead[base]) base = MOOD_CLIP.happy;
+  function applyClip(base) {
     if (clipName === base) return;
     clipName = base;
+    var v = el.video;
     v.innerHTML = '';
     function add(file, type) {
       var s = document.createElement('source');
@@ -376,18 +375,29 @@
     if (p && p.catch) p.catch(function () {});
   }
 
+  function checkClip(base) {
+    if (clipChecking[base]) return;
+    clipChecking[base] = true;
+    fetch(base + '.mp4', { method: 'HEAD' }).then(function (r) {
+      clipOk[base] = r.ok;
+      clipChecking[base] = false;
+      var want = MOOD_CLIP[MOOD_BY_STATE[el.slot.dataset.state] || 'idle'];
+      if (r.ok && want === base) applyClip(base);
+    }).catch(function () { clipOk[base] = false; clipChecking[base] = false; });
+  }
+
+  function setClip(name) {
+    var base = MOOD_CLIP[name] || MOOD_CLIP.happy;
+    if (clipOk[base] === false) base = MOOD_CLIP.happy;
+    if (base === MOOD_CLIP.happy || clipOk[base] === true) { applyClip(base); return; }
+    applyClip(MOOD_CLIP.happy);   /* unknown yet: keep a moving character on screen */
+    checkClip(base);
+  }
+
   function setGhost(state) {
     el.slot.dataset.state = state;
     setClip(MOOD_BY_STATE[state] || 'happy');
   }
-
-  el.video.addEventListener('error', function () {
-    if (clipName && clipName !== MOOD_CLIP.happy) {
-      clipDead[clipName] = true;
-      clipName = null;
-      setGhost(el.slot.dataset.state || 'idle');
-    }
-  });
 
   /* ---------------- rendering ---------------- */
   function renderHome() {
