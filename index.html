@@ -516,6 +516,7 @@
       nx.mood = base;
       try { nx.el.pause(); nx.el.currentTime = 0; } catch (e) {}
       swapPending.ready = true;
+      startFade();   /* react at once, not at the next loop point */
     });
     if (clipOk[base] === undefined) checkClip(base);
   }
@@ -559,9 +560,7 @@
   function tick() {
     requestAnimationFrame(tick);
     if (!swapPending || !swapPending.ready || fading) return;
-    var cur = layers[front].el;
-    if (cur.paused || !cur.duration) { startFade(); return; }
-    if (cur.duration - cur.currentTime <= CLIP_FADE_MS / 1000) startFade();
+    startFade();   /* safety net: a ready swap never waits */
   }
 
   /* ---------------- mood rules ---------------- */
