@@ -564,38 +564,29 @@
   }
 
   /* ---------------- mood rules ---------------- */
-  var SURPRISE_FACTOR = 2.5;   /* 2.5x the median of his last 10 entries */
-  var SURPRISE_MIN = 150;      /* never surprised by a small amount */
-  var SURPRISE_FIRST = 500;    /* fewer than 3 entries: 500+ is surprising */
-  var HEAVY_TOTAL = 2000;      /* month total that counts as heavy */
-  var HEAVY_REPEAT = 4;        /* same item this many times in the month */
+  /* Fixed bands on the amount of the entry, not on the month:
+       under 150      -> happy
+       150 to 249.99  -> neutral
+       250 to 999.99  -> sad
+       1000 and up    -> surprised
+     The mood holds while that amount stands; only a new entry or a new
+     amount moves it to another band. */
+  var BAND_HAPPY = 150;
+  var BAND_SAD = 250;
+  var BAND_SURPRISED = 1000;
 
-  function isUnusual(amount) {
-    var prev = expenses.slice(-10).map(function (e) { return e.amount; });
-    if (prev.length < 3) return amount >= SURPRISE_FIRST;
-    var sorted = prev.slice().sort(function (a, b) { return a - b; });
-    var med = sorted[Math.floor(sorted.length / 2)];
-    return amount >= Math.max(SURPRISE_MIN, med * SURPRISE_FACTOR);
+  function moodForAmount(amount) {
+    if (amount < BAND_HAPPY) return 'happy';
+    if (amount < BAND_SAD) return 'neutral';
+    if (amount < BAND_SURPRISED) return 'sad';
+    return 'surprised';
   }
 
-  function heaviestRepeat() {
-    var map = {}, best = null;
-    monthExpenses().forEach(function (e) {
-      var k = String(e.item || '').trim().replace(/\s+/g, ' ');
-      if (!k) return;
-      if (!map[k]) map[k] = { item: k, count: 0 };
-      map[k].count++;
-      if (!best || map[k].count > best.count) best = map[k];
-    });
-    return best;
-  }
-
-  function isHeavy() {
+  /* the amount that currently stands is the newest entry */
+  function standingMood() {
     var list = monthExpenses();
-    var total = list.reduce(function (a, e) { return a + e.amount; }, 0);
-    if (total >= HEAVY_TOTAL) return true;
-    var top = heaviestRepeat();
-    return !!(top && top.count >= HEAVY_REPEAT);
+    if (!list.length) return 'neutral';
+    return moodForAmount(list[0].amount);
   }
 
   /* ---------------- rendering ---------------- */
@@ -639,7 +630,7 @@
   function renderConfirm() {
     if (!draft) { renderHome(); return; }
     el.app.dataset.view = 'confirm';
-    setGhost(isUnusual(draft.amount) ? 'surprised' : 'neutral');
+    setGhost(moodForAmount(draft.amount));
     el.bubbleLabel.textContent = 'سامعك...';
     el.list.hidden = true;
     el.actions.hidden = false;
@@ -705,12 +696,13 @@
       reason: draft.reason,
       ts: Date.now()
     });
+    var loggedAmount = draft.amount;
     persist();
     draft = null;
     view = 'home';
     moodHold = true;
     renderHome(true);
-    setGhost(isHeavy() ? 'sad' : 'happy');
+    setGhost(moodForAmount(loggedAmount));
     var list = monthExpenses();
     var total = list.reduce(function (a, e) { return a + e.amount; }, 0);
     say('الشبح', 'سجلتها. ضاع منك <b>' + money(total) + '</b> ج.م الشهر ده.');
@@ -828,7 +820,7 @@
     var gone = expenses.splice(idx, 1)[0];
     persist();
     renderHome();
-    setGhost(isHeavy() ? 'sad' : 'neutral');
+    setGhost(standingMood());
     showUndo('اتمسح ' + money(gone.amount) + ' ج.م — ' + gone.item, { kind: 'one', item: gone, index: idx });
   }
 
@@ -840,7 +832,7 @@
     else expenses = st.items.slice();
     persist();
     renderHome();
-    setGhost(isHeavy() ? 'sad' : 'neutral');
+    setGhost(standingMood());
   }
 
   function openClear() {
